@@ -1,0 +1,30 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة التحكم</title><style>body{font-family:Tahoma,sans-serif;max-width:720px;margin:auto;padding:16px;background:#eef4fb;color:#00264a}input,textarea,select,button{font:inherit;box-sizing:border-box;width:100%;margin:4px 0;padding:10px;border:1px solid #9bbbe0;border-radius:8px}button{background:#004a8f;color:#fff}section,details{background:#fff;border-radius:12px;padding:12px;margin:12px 0}input[type=checkbox]{width:auto}table{width:100%}#save{position:sticky;bottom:8px}[hidden]{display:none}</style></head><body>
+<section id="login"><h1>دخول المدير</h1><input id="pw" type="password" placeholder="الرقم السري" autocomplete="current-password"><button id="go">دخول</button></section><p id="msg" role="status"></p>
+<main id="app" hidden><section><h2>الإحصائيات</h2><div id="stats"></div></section>
+<section><h2>المظهر</h2><select id="th"></select><h2>إعلان أعلى الموقع</h2><input id="ar" placeholder="بالعربية"><input id="fr" placeholder="En français" dir="ltr"><input id="en" placeholder="In English" dir="ltr"></section>
+<section><h2>خبر جديد</h2><input id="ut" placeholder="العنوان"><textarea id="ux" placeholder="النص"></textarea><input id="uk" placeholder="https://" dir="ltr"><button id="uadd">إضافة الخبر</button><div id="ulist"></div></section>
+<section><h2>موقع جديد</h2><input id="st" placeholder="اسم الموقع"><input id="sd" placeholder="الوصف"><input id="su" placeholder="https://" dir="ltr"><select id="sc"></select><button id="sadd">إضافة الموقع</button><div id="slist"></div></section>
+<section><h2>تعديل المواقع الموجودة</h2><input id="find" placeholder="ابحث باسم الموقع"><div id="cards"></div></section>
+<p><a href="https://app.netlify.com" target="_blank">الرسائل والاقتراحات: Netlify ثم Forms</a> | <a href="./" target="_blank">فتح الموقع</a></p><button id="save">حفظ ونشر التعديلات</button></main>
+<script>
+const $=i=>document.getElementById(i),E=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};let pw='',c={};
+const say=t=>{$('msg').textContent=t;if(t)alert(t)};
+async function api(body){const r=await fetch('/api/admin',{method:'POST',headers:{'x-password':pw},body:JSON.stringify(body)});if(!r.ok)throw r.status;return r.json()}
+const why=e=>e==401?'الرقم السري غير صحيح':e==503?'أضف ADMIN_PASSWORD (8 خانات على الأقل) في Netlify ثم أعد النشر':e==429?'محاولات كثيرة، انتظر دقيقة':'تعذر الاتصال بالخادم';
+function rows(box,arr){$(box).textContent='';arr.forEach((v,i)=>{const b=E('button','حذف: '+v.title);b.onclick=()=>{arr.splice(i,1);rows(box,arr)};$(box).append(b)})}
+function stats(s){const b=$('stats');b.textContent='';const today=new Date().toISOString().slice(0,10);b.append(E('p','مجموع الزيارات: '+s.total+' | اليوم: '+(s.days[today]||0)));
+[['آخر 14 يوماً',Object.entries(s.days).sort().reverse().slice(0,14)],['المواقع الأكثر زيارة من خلالنا',Object.entries(s.sites).sort((a,b)=>b[1]-a[1]).slice(0,30)]].forEach(([h,l])=>{const t=E('table');l.forEach(([k,n])=>{const r=t.insertRow();r.insertCell().textContent=k;r.insertCell().textContent=n});b.append(E('h3',h),t)})}
+async function cards(){const d=new DOMParser().parseFromString(await(await fetch('index.html',{cache:'no-store'})).text(),'text/html');
+d.querySelectorAll('.filter-button').forEach(f=>{if(f.dataset.filter!='all'){const o=E('option',f.querySelector('span').textContent);o.value=f.dataset.filter;$('sc').append(o)}});
+d.querySelectorAll('.site-card').forEach(k=>{const id=k.id,x=E('details'),v=c.edits[id]||{},name=v.title||k.querySelector('h2').textContent;x.append(E('summary',name));
+[['title','اسم جديد'],['desc','وصف جديد'],['url','رابط رئيسي جديد https://']].forEach(([f,p])=>{const i=E('input');i.placeholder=p;i.value=v[f]||'';i.oninput=()=>{(c.edits[id]=c.edits[id]||{})[f]=i.value.trim()};x.append(i)});
+const h=E('input'),l=E('label');h.type='checkbox';h.checked=c.hidden.includes(id);h.onchange=()=>{c.hidden=c.hidden.filter(y=>y!=id);if(h.checked)c.hidden.push(id)};l.append(h,' إخفاء من الموقع');x.append(l);x.dataset.n=name;$('cards').append(x)})}
+[['auto','تلقائي حسب المناسبة'],['','أزرق الشعار'],['dark','ليلي'],['green','أخضر'],['purple','بنفسجي'],['sand','رملي'],['ramadan','رمضان'],['fitr','عيد الفطر'],['adha','عيد الأضحى'],['mawlid','المولد'],['july','5 جويلية'],['november','أول نوفمبر'],['yennayer','يناير']].forEach(([v,n])=>{const o=E('option',n);o.value=v;$('th').append(o)});
+$('go').onclick=async()=>{pw=$('pw').value;try{const d=await api({action:'load'});c={theme:'auto',notice:{},updates:[],added:[],edits:{},hidden:[],...d.config};$('th').value=c.theme;['ar','fr','en'].forEach(l=>$(l).value=c.notice[l]||'');stats(d.stats);await cards();rows('ulist',c.updates);rows('slist',c.added);$('login').hidden=true;$('app').hidden=false;$('msg').textContent=''}catch(e){say(why(e))}};
+$('pw').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+const https=u=>/^https:\/\//.test(u);
+$('uadd').onclick=()=>{const t=$('ut').value.trim(),k=$('uk').value.trim();if(!t||(k&&!https(k)))return say('اكتب عنواناً ورابطاً يبدأ بـ https://');c.updates.unshift({title:t,text:$('ux').value,link:k});$('ut').value=$('ux').value=$('uk').value='';rows('ulist',c.updates)};
+$('sadd').onclick=()=>{const t=$('st').value.trim(),u=$('su').value.trim();if(!t||!https(u))return say('اكتب الاسم ورابطاً يبدأ بـ https://');c.added.push({title:t,desc:$('sd').value,url:u,cat:$('sc').value});$('st').value=$('sd').value=$('su').value='';rows('slist',c.added)};
+$('find').oninput=()=>[...$('cards').children].forEach(x=>x.hidden=!x.dataset.n.includes($('find').value));
+$('save').onclick=async()=>{c.theme=$('th').value;c.notice={ar:$('ar').value,fr:$('fr').value,en:$('en').value};try{await api({action:'save',config:c});say('تم الحفظ، والتعديلات ظاهرة الآن للزوار')}catch(e){say(why(e))}};
+</script></body></html>
